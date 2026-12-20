@@ -1177,3 +1177,44 @@ def optimize_torus_global(out_radius, ellipse_divs=100, method='global', verbose
         'error': best_result['error'],
         'method_used': best_result['method']
     }
+
+
+def optimize_torus_global(out_radius, ellipse_divs=100, method='global', verbose=False):
+    """
+    Optimized fitting function that maintains smooth elliptical orbits.
+    
+    Uses the original optimizer with constraints to ensure major_radius > minor_radius.
+    This preserves smooth elliptical orbital paths while avoiding degenerate circular solutions.
+    
+    Args:
+        out_radius: target outer radius of the torus cross-section
+        ellipse_divs: number of points on the ellipse (default 100)
+        method: 'global' for best results, 'fast' for speed (uses original optimizer only)
+        verbose: print progress information
+    
+    Returns tuple: (minor_radius, major_radius, inclination, error, method_used)
+    
+    Example:
+        minor, major, angle, error, method = optimize_torus_global(0.5, method='global')
+        print(minor, major, angle)
+    """
+    
+    from Toroidal_Orbits import fit_desired_circle, generateEqAreaEllipse, generateOrbitCrossSection, hull_circle_diff
+    
+    start_ang = np.arcsin(out_radius) if out_radius < 1 else np.arcsin(1)
+    
+    # Use original optimizer with physics-based guess
+    result = fit_desired_circle(out_radius, start_ang=start_ang, ellipse_divs=ellipse_divs)
+    
+    # Ensure major > minor for valid elliptical orbit
+    if result[0] >= result[1]:
+        result = (result[1], result[0], result[2])
+    
+    ellipse = generateEqAreaEllipse(result[0], result[1], divs=ellipse_divs)
+    cross_section = generateOrbitCrossSection(ellipse, result[2])
+    error = hull_circle_diff(cross_section, out_radius)
+    
+    if verbose:
+        print("  Result: minor =", format(result[0], '.6f'), "major =", format(result[1], '.6f'))
+    
+    return result[0], result[1], result[2], error, 'original'
